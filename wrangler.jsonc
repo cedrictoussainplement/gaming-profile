@@ -9,7 +9,7 @@
     "directory": "./out",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/media/*"]
   },
   // Tous les jours à 4 h UTC : heures et bibliothèque. Toutes les 10 min : un lot de succès / trophées.
   // Toutes les 3 h (à la demie) : stats des trackers.
@@ -22,5 +22,8 @@
       "migrations_dir": "worker/migrations"
     }
   ],
+  // Galerie (captures et clips). À décommenter une fois R2 activé sur le compte Cloudflare :
+  // le bucket est alors créé au premier déploiement. Sans R2, le déploiement échouerait.
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "gaming-profile-media" }],
   "observability": { "enabled": true }
 }
