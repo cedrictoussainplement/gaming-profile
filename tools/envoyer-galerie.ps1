@@ -2,7 +2,7 @@
 # (Enregistré en UTF-8 avec BOM : sans lui, Windows PowerShell 5.1 abîme les accents.)
 #
 # - Vidéos : réencodées en 720p 60 i/s (H.264, environ 2,2 Mbit/s) pour rester sous 100 Mo par envoi,
-#   avec une miniature jpg prise à 2 s.
+#   avec une miniature jpg prise à 2 s. Son du jeu seulement (ni Discord ni micro).
 # - Images : envoyées telles quelles.
 # - Déjà en ligne : sautées (comparaison avec GET /api/media). On peut donc relancer le script
 #   après de nouveaux clips, seuls les nouveaux partent.
@@ -33,6 +33,7 @@ $medalNames = @{
 $steamNames = @{
   "730" = "Counter-Strike 2"; "8500" = "EVE Online"; "588430" = "Fallout Shelter"
   "1546970" = "GTA III – The Definitive Edition"; "4262460" = "Rob Run"; "5275590" = "Dirt Town"
+  "2807960" = "Battlefield 6"; "2507950" = "Delta Force"
 }
 
 function Slug([string]$s) {
@@ -135,10 +136,25 @@ function Put([string]$file, [string]$k, [string]$type) {
   if ($LASTEXITCODE -ne 0) { throw "Envoi de $k refusé : $out" }
 }
 
+# Medal enregistre plusieurs pistes audio (All Audio, le jeu, MedalEncoder, Discord, steam, Microphone).
+# On ne garde que le son du jeu : jamais Discord ni le micro (la voix des amis n'a rien à faire en ligne).
+$voiceTracks = '^(all audio|medalencoder|discord|steam|microphone|micro.*|mic)$'
+function GameAudio([string]$src) {
+  $tracks = @((& ffprobe -v error -select_streams a -show_entries stream_tags=title -of json $src | ConvertFrom-Json).streams)
+  if ($tracks.Count -le 1) { return "0:a:0?" }
+  for ($i = 0; $i -lt $tracks.Count; $i++) {
+    $title = "$($tracks[$i].tags.title)".Trim()
+    if ($title -and $title -notmatch $voiceTracks) { return "0:a:$i" }
+  }
+  return $null # aucune piste « jeu » reconnue : clip muet plutôt que des voix
+}
+
 function Encode([string]$src, [string]$dst, [int]$kbps) {
-  & ffmpeg -hide_banner -loglevel error -y -i $src -map 0:v:0 -map 0:a:0? -vf "scale=-2:720,fps=60" `
+  $audio = GameAudio $src
+  $map = if ($audio) { @("-map", $audio, "-c:a", "aac", "-b:a", "128k") } else { @("-an") }
+  & ffmpeg -hide_banner -loglevel error -y -i $src -map 0:v:0 @map -vf "scale=-2:720,fps=60" `
     -c:v libx264 -preset medium -profile:v high -pix_fmt yuv420p -b:v "$($kbps)k" -maxrate "$([int]($kbps * 1.3))k" -bufsize "$($kbps * 2)k" `
-    -c:a aac -b:a 128k -movflags +faststart $dst
+    -movflags +faststart $dst
   if ($LASTEXITCODE -ne 0) { throw "ffmpeg a échoué sur $src" }
 }
 
