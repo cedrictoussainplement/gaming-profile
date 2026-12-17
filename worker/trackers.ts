@@ -2,6 +2,7 @@
 // la synchro (cron toutes les 3 h, ou à la lecture si les chiffres sont trop vieux)
 // et la saisie à la main pour les jeux sans API.
 
+import { manualStats } from "../src/data/manual-stats";
 import { profile } from "../src/data/profile";
 import type { TrackerMode, TrackerState, TrackerStat, TrackerSummary, TrackersResponse } from "../src/lib/trackers";
 import { fetchApex, fetchBattlefield, fetchClash, fetchCs2, fetchFortnite, fetchSiege, fetchValorant, NoStatsError, type Fetched } from "./sources/trackers";
@@ -62,15 +63,24 @@ export async function readTrackers(env: TrackerEnv): Promise<TrackersResponse> {
     trackers: profile.trackers.map((t): TrackerState => {
       const src = trackerSources[t.id] ?? { mode: "link" as TrackerMode, source: null };
       const row = rows.get(t.id);
-      const missing = src.mode === "auto" && src.secret && !str(env[src.secret]) ? src.secret : null;
+      // Sans sa clé, une source automatique se remplit comme les autres à la main.
+      const auto = src.mode === "auto" && !(src.secret && !str(env[src.secret]));
+      const manual = manualStats[t.id];
+      const dbSummary = row?.summary ? (JSON.parse(row.summary) as TrackerSummary) : null;
+      const autoFresh = auto && dbSummary && row?.source !== "saisie manuelle";
+      const useManual = manual && !autoFresh && (!row?.updated_at || row.updated_at.slice(0, 10) <= manual.date);
+      if (useManual) {
+        const { date, ...summary } = manual;
+        return { id: t.id, mode: "import", source: "capture d'écran", summary, updatedAt: `${date}T12:00:00.000Z`, error: null, missingSecret: null };
+      }
       return {
         id: t.id,
-        mode: src.mode,
-        source: row?.source ?? src.source,
-        summary: row?.summary ? (JSON.parse(row.summary) as TrackerSummary) : null,
+        mode: auto ? "auto" : src.mode === "link" ? "link" : "import",
+        source: row?.source ?? (auto ? src.source : null),
+        summary: dbSummary,
         updatedAt: row?.updated_at ?? null,
-        error: missing ? null : (row?.error ?? null),
-        missingSecret: missing,
+        error: auto ? (row?.error ?? null) : null,
+        missingSecret: null,
       };
     }),
   };

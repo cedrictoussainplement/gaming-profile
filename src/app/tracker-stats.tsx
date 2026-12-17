@@ -28,7 +28,7 @@ const formatDate = (iso: string) =>
 function emptyText(state: TrackerState | undefined) {
   if (!state) return "Chargement des stats…";
   if (state.mode === "link") return "Pas de source de stats pour ce tracker : le lien ouvre la page complète.";
-  if (state.mode === "import") return "Pas d'API publique pour ce jeu : les stats sont à recopier sur la page d'import.";
+  if (state.mode === "import") return "Stats pas encore ajoutées : elles viendront d'une capture d'écran du jeu ou du tracker.";
   if (state.missingSecret) return `Synchro prête, en attente de la clé ${state.missingSecret} dans Cloudflare.`;
   if (state.error) return `La synchro a échoué : ${state.error}`;
   return "Première synchro en cours, les stats arrivent dans quelques minutes.";
@@ -93,12 +93,6 @@ export function TrackerPanel({ tracker }: { tracker: Tracker }) {
       ) : (
         <p className="empty">
           {emptyText(state)}
-          {state?.mode === "import" && (
-            <>
-              {" "}
-              <a href={`/import-stats?id=${tracker.id}`}>Saisir les stats</a>
-            </>
-          )}
         </p>
       )}
     </div>
