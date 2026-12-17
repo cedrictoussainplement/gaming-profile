@@ -12,6 +12,7 @@
 //                       ?raw=<id> : réponse brute de l'API pour ce tracker
 //   POST /api/trackers/sync          interroge toutes les sources tout de suite, ?id= pour une seule (clé INGEST_KEY)
 //   POST /api/trackers/import?id=    stats saisies à la main {headline, stats: [{label, value}]} (clé INGEST_KEY)
+//   /api/media et /media/<key>       galerie de captures et clips, voir worker/media.ts
 
 import { allAccounts, psnAccounts, steamAccounts } from "./accounts";
 import { logSync, readStats, recordPlaytime, upsertAccounts, type PlaytimeItem } from "./db";
@@ -23,6 +24,7 @@ import { fetchSteam } from "./sources/steam";
 import { recordPlayniteAchievements, recordPsnTrophyTitles, syncTrophies } from "./trophies";
 import { claimStaleSync, importTrackerStats, readTrackerRaw, readTrackers, syncTrackers, trackerSecrets } from "./trackers";
 import { guessMode, isMode, summarizeTarkov } from "./sources/tarkov";
+import { deleteMedia, readMedia, serveMedia, upsertMedia, validKey } from "./media";
 import { tarkovAccountId, type TarkovProfile, type TarkovResponse } from "../src/lib/tarkov";
 
 /** Doit correspondre au 2e cron de wrangler.jsonc. */
@@ -33,6 +35,8 @@ const TRACKER_CRON = "30 */3 * * *";
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** Bucket R2 de la galerie. Absent tant que R2 n'est pas activé sur le compte Cloudflare. */
+  MEDIA?: R2Bucket;
   STEAM_API_KEY?: string;
   INGEST_KEY?: string;
   [secret: string]: unknown;
@@ -140,6 +144,7 @@ async function health(env: Env) {
       ...Object.fromEntries(await Promise.all(psnAccounts.map(async (a) => [a.npssoSecret, await secret(a.npssoSecret)]))),
       ...Object.fromEntries(await Promise.all(trackerSecrets.map(async (name) => [name, await secret(name)]))),
     },
+    mediaStorage: !!env.MEDIA,
     lastSyncs: results,
   };
 }
@@ -242,6 +247,39 @@ async function handleApi(request: Request, env: Env, url: URL, ctx: ExecutionCon
     }
   }
 
+  if (url.pathname === "/api/media" && request.method === "GET") {
+    return json(await readMedia(env.DB, !!env.MEDIA), 200, { "cache-control": "public, max-age=60" });
+  }
+
+  if (url.pathname === "/api/media" || url.pathname === "/api/media/file") {
+    if (!(await authorized(request, env))) return json({ error: "Clé invalide" }, 401);
+    if (!env.MEDIA) return json({ error: "Stockage R2 non branché au Worker" }, 503);
+    const key = url.searchParams.get("key");
+    if (url.pathname === "/api/media/file") {
+      if (request.method !== "PUT") return json({ error: "PUT attendu" }, 405);
+      if (!validKey(key)) return json({ error: "Clé invalide : lettres, chiffres, - _ . et /" }, 400);
+      if (!request.body) return json({ error: "Fichier vide" }, 400);
+      const object = await env.MEDIA.put(key, request.body, {
+        httpMetadata: { contentType: request.headers.get("content-type") ?? "application/octet-stream" },
+      });
+      return json({ key, size: object?.size });
+    }
+    if (request.method === "POST") {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: "JSON invalide" }, 400);
+      }
+      return json(await upsertMedia(env.DB, env.MEDIA, body));
+    }
+    if (request.method === "DELETE") {
+      if (!validKey(key)) return json({ error: "Clé invalide" }, 400);
+      return json(await deleteMedia(env.DB, env.MEDIA, key));
+    }
+    return json({ error: "Méthode non prise en charge" }, 405);
+  }
+
   if (url.pathname === "/api/tarkov" && request.method === "GET") {
     const { results } = await env.DB.prepare("SELECT summary FROM tarkov_profiles").all<{ summary: string }>();
     const body: TarkovResponse = { profiles: results.map((r) => JSON.parse(r.summary) as TarkovProfile) };
@@ -291,6 +329,11 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return handleApi(request, env, url, ctx);
+    if (url.pathname.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
+      const key = decodeURIComponent(url.pathname.slice("/media/".length));
+      if (!env.MEDIA || !validKey(key)) return new Response("Introuvable", { status: 404 });
+      return serveMedia(request, env.MEDIA, key);
+    }
     return env.ASSETS.fetch(request);
   },
 
