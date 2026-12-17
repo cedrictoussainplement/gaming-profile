@@ -19,6 +19,8 @@ param(
   [string]$KeyConfig = "$env:APPDATA\Playnite\Extensions\ProfilGamer\config.json",
   [string]$Work = "$env:TEMP\galerie-envoi",
   [int]$Bitrate = 2200,
+  # Sous-dossiers Medal envoyés : Edits = les extraits coupés à la main. Clips = les enregistrements bruts (non triés).
+  [string[]]$Folders = @("Edits"),
   [switch]$DryRun
 )
 
@@ -65,7 +67,7 @@ function SteamName([string]$appId) {
 $items = @()
 
 if ($Clips -and (Test-Path -LiteralPath $Clips)) {
-  foreach ($sub in "Clips", "Edits") {
+  foreach ($sub in $Folders) {
     $dir = Join-Path $Clips $sub
     if (-not (Test-Path -LiteralPath $dir)) { continue }
     foreach ($f in Get-ChildItem -LiteralPath $dir -Recurse -File -Filter *.mp4) {
