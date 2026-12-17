@@ -138,12 +138,14 @@ function Put([string]$file, [string]$k, [string]$type) {
 
 # Medal enregistre plusieurs pistes audio (All Audio, le jeu, MedalEncoder, Discord, steam, Microphone).
 # On ne garde que le son du jeu : jamais Discord ni le micro (la voix des amis n'a rien à faire en ligne).
-$voiceTracks = '^(all audio|medalencoder|discord|steam|microphone|micro.*|mic)$'
+$voiceTracks = '^(all audio|medalencoder|discord(\.exe)?|steam(\.exe)?|microphone|micro.*|mic)$'
 function GameAudio([string]$src) {
-  $tracks = @((& ffprobe -v error -select_streams a -show_entries stream_tags=title -of json $src | ConvertFrom-Json).streams)
+  $tracks = @((& ffprobe -v error -select_streams a -show_entries stream_tags -of json $src | ConvertFrom-Json).streams)
   if ($tracks.Count -le 1) { return "0:a:0?" }
   for ($i = 0; $i -lt $tracks.Count; $i++) {
+    # Medal met le nom de la piste dans le tag « name », pas « title ».
     $title = "$($tracks[$i].tags.title)".Trim()
+    if (-not $title) { $title = "$($tracks[$i].tags.name)".Trim() }
     if ($title -and $title -notmatch $voiceTracks) { return "0:a:$i" }
   }
   return $null # aucune piste « jeu » reconnue : clip muet plutôt que des voix
