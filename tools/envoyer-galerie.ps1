@@ -1,7 +1,7 @@
 ﻿# Envoie les clips Medal et les captures Steam vers la galerie du site (/galerie).
 # (Enregistré en UTF-8 avec BOM : sans lui, Windows PowerShell 5.1 abîme les accents.)
 #
-# - Vidéos : réencodées en 720p 60 i/s (H.264, environ 2,5 Mbit/s) pour rester sous 100 Mo par envoi,
+# - Vidéos : réencodées en 720p 60 i/s (H.264, environ 2,2 Mbit/s) pour rester sous 100 Mo par envoi,
 #   avec une miniature jpg prise à 2 s.
 # - Images : envoyées telles quelles.
 # - Déjà en ligne : sautées (comparaison avec GET /api/media). On peut donc relancer le script
@@ -18,7 +18,7 @@ param(
   [string]$Steam = "C:\Program Files (x86)\Steam\userdata",
   [string]$KeyConfig = "$env:APPDATA\Playnite\Extensions\ProfilGamer\config.json",
   [string]$Work = "$env:TEMP\galerie-envoi",
-  [int]$Bitrate = 2500,
+  [int]$Bitrate = 2200,
   [switch]$DryRun
 )
 
