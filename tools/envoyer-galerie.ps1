@@ -1,4 +1,5 @@
-# Envoie les clips Medal et les captures Steam vers la galerie du site (/galerie).
+﻿# Envoie les clips Medal et les captures Steam vers la galerie du site (/galerie).
+# (Enregistré en UTF-8 avec BOM : sans lui, Windows PowerShell 5.1 abîme les accents.)
 #
 # - Vidéos : réencodées en 720p 60 i/s (H.264, environ 2,5 Mbit/s) pour rester sous 100 Mo par envoi,
 #   avec une miniature jpg prise à 2 s.
