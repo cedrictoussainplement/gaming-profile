@@ -22,7 +22,8 @@
       "migrations_dir": "worker/migrations"
     }
   ],
-  // Galerie (captures et clips). Le bucket est créé au premier déploiement s'il n'existe pas.
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "gaming-profile-media" }],
+  // Galerie (captures et clips). À décommenter une fois R2 activé sur le compte Cloudflare :
+  // le bucket est alors créé au premier déploiement. Sans R2, le déploiement échouerait.
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "gaming-profile-media" }],
   "observability": { "enabled": true }
 }

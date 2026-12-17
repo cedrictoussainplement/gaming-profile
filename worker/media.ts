@@ -6,6 +6,7 @@
 //   DELETE /api/media?key=         supprime une fiche, son fichier et sa miniature (clé INGEST_KEY)
 
 import type { MediaItem, MediaResponse } from "../src/lib/media";
+import { fetchYoutube } from "./youtube";
 
 interface MediaRow {
   key: string;
@@ -27,7 +28,7 @@ export function validKey(key: string | null): key is string {
   return !!key && key.length <= 300 && /^[A-Za-z0-9][A-Za-z0-9._\-/]*$/.test(key) && !key.includes("..") && !key.includes("//");
 }
 
-export async function readMedia(db: D1Database, storage: boolean): Promise<MediaResponse> {
+export async function readMedia(db: D1Database, storage: boolean, ctx: ExecutionContext): Promise<MediaResponse> {
   const { results } = await db
     .prepare("SELECT key, kind, game, title, taken_at, width, height, duration, size, poster_key FROM media ORDER BY taken_at DESC, key DESC")
     .all<MediaRow>();
@@ -44,7 +45,9 @@ export async function readMedia(db: D1Database, storage: boolean): Promise<Media
     url: mediaUrl(r.key),
     poster: r.poster_key ? mediaUrl(r.poster_key) : null,
   }));
-  return { storage, items };
+  const youtube = await fetchYoutube(ctx, [...new Set(items.map((i) => i.game))]);
+  const all = [...youtube, ...items].sort((a, b) => (b.takenAt ?? "").localeCompare(a.takenAt ?? ""));
+  return { storage, items: all };
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);

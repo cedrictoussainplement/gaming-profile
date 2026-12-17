@@ -140,8 +140,8 @@ Game Center reste un lien.
 
 ## Galerie (captures et clips)
 
-Page `/galerie`. Les fichiers sont dans un bucket **R2** (`gaming-profile-media`, binding `MEDIA`, créé tout seul au premier déploiement), la liste dans la table D1 `media`. Le Worker sert les fichiers à `/media/<clé>` (avec Range, pour avancer dans une vidéo).
+Page `/galerie`. Les vidéos de la chaîne YouTube @reaskOner y arrivent toutes seules (flux RSS public, sans clé, id de chaîne dans [`worker/youtube.ts`](worker/youtube.ts), relu au plus toutes les heures). Les clips et captures envoyés depuis le PC sont dans un bucket **R2** (`gaming-profile-media`, binding `MEDIA`, créé tout seul au premier déploiement), la liste dans la table D1 `media`. Le Worker sert les fichiers à `/media/<clé>` (avec Range, pour avancer dans une vidéo).
 
-- R2 doit être activé une fois sur le compte Cloudflare (R2 Object Storage → activer ; offre gratuite : 10 Go, sortie gratuite).
+- R2 doit être activé une fois sur le compte Cloudflare (R2 Object Storage → activer ; offre gratuite : 10 Go, sortie gratuite), puis décommenter `r2_buckets` dans `wrangler.jsonc`. Sans lui, la galerie montre seulement YouTube.
 - Envoi depuis le PC : [`tools/envoyer-galerie.ps1`](tools/envoyer-galerie.ps1). Il prend les extraits Medal (`Edits\`, et `Screenshots\` ; `-Folders Clips,Edits` pour ajouter les clips bruts) et les captures Steam (`userdata\…\760\remote`), réencode les vidéos en 720p 60 i/s (moins de 100 Mo par envoi, la limite d'une requête vers le Worker), ajoute une miniature et saute ce qui est déjà en ligne. `-DryRun` montre ce qui partirait.
 - API (clé `INGEST_KEY`) : `PUT /api/media/file?key=` (corps brut), `POST /api/media` (fiches `[{key, kind, game, takenAt, poster, duration, width, height}]`), `DELETE /api/media?key=`. `GET /api/media` est public.

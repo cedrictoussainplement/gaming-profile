@@ -248,7 +248,7 @@ async function handleApi(request: Request, env: Env, url: URL, ctx: ExecutionCon
   }
 
   if (url.pathname === "/api/media" && request.method === "GET") {
-    return json(await readMedia(env.DB, !!env.MEDIA), 200, { "cache-control": "public, max-age=60" });
+    return json(await readMedia(env.DB, !!env.MEDIA, ctx), 200, { "cache-control": "public, max-age=60" });
   }
 
   if (url.pathname === "/api/media" || url.pathname === "/api/media/file") {
